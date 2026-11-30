@@ -32,8 +32,8 @@
 //   - 그 외              -> "SLOW"
 // ----------------------------------------------------------------------------
 std::string classify_latency(int64_t latency_us) {
-    if(latency_us < 10) return "ULTRA_FAST";
-    else if(latency_us <= 100) return "FAST";
+    if (latency_us < 10) return "ULTRA_FAST";
+    if (latency_us <= 100) return "FAST";
     return "SLOW";
 }
 
@@ -51,7 +51,7 @@ int64_t sum_values(const std::vector<int64_t>& values) {
     *better way on the bottom
     */
     std::int64_t sum = 0;
-    for(std::int64_t value : values){
+    for (std::int64_t value : values) {
         sum += value;
     }
     return sum;
@@ -63,8 +63,8 @@ int64_t sum_values(const std::vector<int64_t>& values) {
 // ----------------------------------------------------------------------------
 int count_spikes(const std::vector<int64_t>& latencies_ns, std::int64_t limit_ns) {
     int count = 0;
-    for(std::int64_t latency : latencies_ns){
-        if(latency > limit_ns) count += 1;
+    for (std::int64_t latency : latencies_ns) {
+        if(latency > limit_ns) ++count;
     }
     return count;
 }
