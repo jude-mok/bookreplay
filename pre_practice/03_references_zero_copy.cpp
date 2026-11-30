@@ -24,8 +24,10 @@
 // 주의: a와 b 모두 int& (참조)이므로 임시 변수 temp를 써서 바꾸면 원본이 바뀝니다.
 // ----------------------------------------------------------------------------
 void swap_int(int& a, int& b) {
-    (void)a;
-    (void)b;
+    int temp;
+    temp = a;
+    a = b;
+    b = temp;
 }
 
 // ----------------------------------------------------------------------------
@@ -33,18 +35,20 @@ void swap_int(int& a, int& b) {
 // Low-Latency 코드에서는 새 struct/tuple을 만들기보다 참조(&)로 결과를 채우기도 합니다.
 // 조건: new_sample이 max_val보다 크면 max_val 갱신, min_val보다 작으면 min_val 갱신.
 // ----------------------------------------------------------------------------
-void update_min_max(int64_t new_sample, int64_t& min_val, int64_t& max_val) {
-    (void)new_sample;
-    (void)min_val;
-    (void)max_val;
+void update_min_max(std::int64_t new_sample, std::int64_t& min_val, std::int64_t& max_val) {
+    if (new_sample <= min_val) min_val = new_sample;
+    if (new_sample >= max_val) max_val = new_sample;
 }
 
 // ----------------------------------------------------------------------------
 // TODO 3: const & 로 받은 큰 데이터(data)에서 모든 원소의 합을 구하세요.
 // ----------------------------------------------------------------------------
 int64_t sum_by_const_ref(const std::vector<int>& data) {
-    (void)data;
-    return 0;
+    int64_t sum = 0;
+    for (int n : data){
+        sum += n;
+    }
+    return sum;
 }
 
 // 비교 실험용: 일부러 값 복사(Pass-by-Value)로 받는 버전
@@ -59,6 +63,7 @@ int64_t sum_by_value_copy(std::vector<int> data) {
 int main() {
     int passed = 0;
     int total = 0;
+    auto start = std::chrono::steady_clock::now();
     auto check = [&](bool ok, const char* name) {
         ++total;
         if (ok) ++passed;
@@ -99,7 +104,9 @@ int main() {
         std::cout << "\n[벤치마크] 값 복사 200회: " << copy_us << " us vs const & 200회: "
                   << ref_us << " us\n";
     }
-
+    auto end = std::chrono::steady_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end-start).count();
     std::cout << "\n결과: " << passed << " / " << total << " 통과\n";
+    std::cout <<"elasped: " << elapsed << " nanoseconds\n";
     return 0;
 }
