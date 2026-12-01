@@ -15,6 +15,7 @@
  */
 
 #include <cstdint>
+#include <cstddef>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -24,8 +25,8 @@
 // 조건: ':' 문자가 없으면 전체 sv를 그대로 리턴하세요.
 // ----------------------------------------------------------------------------
 std::string_view extract_ticker(std::string_view msg) {
-    (void)msg;
-    return {};
+    if (msg.find(":") == std::string_view::npos) return msg;
+    return msg.substr(0,msg.find(":"));
 }
 
 // ----------------------------------------------------------------------------
@@ -33,18 +34,23 @@ std::string_view extract_ticker(std::string_view msg) {
 // 왜 std::stoll 대신 직접 짤까?
 //   std::stoll은 std::string을 요구하므로 string_view를 매번 복사해야 합니다!
 // ----------------------------------------------------------------------------
-int64_t parse_uint(std::string_view sv) {
-    (void)sv;
-    return 0;
+std::int64_t parse_uint(std::string_view sv) {
+    std::int64_t converted = 0;
+    for (std::size_t i = 0; i < sv.size(); ++i) {
+        converted = converted * 10 + (sv[i] - '0'); 
+    }
+    return converted;
 }
 
 // ----------------------------------------------------------------------------
 // TODO 3: "TICK|100|200|300" 같은 문자열에서 구분자('|')가 몇 개 들어있는지 세세요.
 // ----------------------------------------------------------------------------
 int count_delimiter(std::string_view sv, char delim) {
-    (void)sv;
-    (void)delim;
-    return 0;
+    int count = 0;
+    for (char c : sv) {
+        if (c == delim) ++count;
+    }
+    return count;
 }
 
 int main() {

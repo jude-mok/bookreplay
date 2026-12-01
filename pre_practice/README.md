@@ -30,7 +30,7 @@ clang++ -std=c++20 -O2 -Wall -Wextra -Wpedantic pre_practice/01_basics_and_types
 - [x] `06_contiguous_vs_linked.cpp` — Cache locality (`std::vector` vs. `std::list` traversal benchmark) and $O(1)$ swap-and-pop removal
 
 ### Part 3. Zero-Copy Parsing & Predictable Execution
-- [ ] `07_string_vs_string_view.cpp` — Zero-copy tokenization and integer parsing with `std::string_view`
+- [x] `07_string_vs_string_view.cpp` — Zero-copy tokenization and integer parsing with `std::string_view`
 - [ ] `08_optional_no_exceptions.cpp` — Deterministic error handling without exceptions using `std::optional`
 - [ ] `09_ring_buffer.cpp` — Allocation-free fixed-size circular buffer (`std::array`) and power-of-two bitmask indexing
 
