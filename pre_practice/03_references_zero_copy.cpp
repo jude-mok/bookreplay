@@ -24,8 +24,7 @@
 // 주의: a와 b 모두 int& (참조)이므로 임시 변수 temp를 써서 바꾸면 원본이 바뀝니다.
 // ----------------------------------------------------------------------------
 void swap_int(int& a, int& b) {
-    int temp;
-    temp = a;
+    const int temp = a;
     a = b;
     b = temp;
 }
@@ -36,8 +35,8 @@ void swap_int(int& a, int& b) {
 // 조건: new_sample이 max_val보다 크면 max_val 갱신, min_val보다 작으면 min_val 갱신.
 // ----------------------------------------------------------------------------
 void update_min_max(std::int64_t new_sample, std::int64_t& min_val, std::int64_t& max_val) {
-    if (new_sample <= min_val) min_val = new_sample;
-    if (new_sample >= max_val) max_val = new_sample;
+    if (new_sample < min_val) min_val = new_sample;
+    if (new_sample > max_val) max_val = new_sample;
 }
 
 // ----------------------------------------------------------------------------
@@ -45,7 +44,7 @@ void update_min_max(std::int64_t new_sample, std::int64_t& min_val, std::int64_t
 // ----------------------------------------------------------------------------
 int64_t sum_by_const_ref(const std::vector<int>& data) {
     int64_t sum = 0;
-    for (int n : data){
+    for (int n : data) {
         sum += n;
     }
     return sum;
