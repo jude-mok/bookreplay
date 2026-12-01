@@ -41,26 +41,27 @@ struct BadTick {
 // ----------------------------------------------------------------------------
 struct CompactTick {
     // 여기에 5개 필드를 순서만 바꿔서 선언하세요 (기본 상태는 빈 struct라 1B이므로 아래 TODO2도 맞춰야 함)
-    bool is_buy;
     int64_t price;
-    char exchange;
     int32_t qty;
     uint8_t flags;
+    bool is_buy;
+    char exchange;
 };
+static_assert(sizeof(CompactTick) == 16);
 
 // ----------------------------------------------------------------------------
 // TODO 2: CompactTick을 받아 거래 금액(price * qty)을 int64_t로 리턴하세요.
 // ----------------------------------------------------------------------------
 int64_t tick_notional(const CompactTick& tick) {
-    (void)tick;
-    return 0;
+    return tick.price * tick.qty;
 }
 
 // ----------------------------------------------------------------------------
 // TODO 3: Cache Line(64바이트) 하나에 CompactTick이 최대 몇 개 들어가는지 계산하세요.
 // ----------------------------------------------------------------------------
+constexpr std::size_t kCacheLine = 64;
 std::size_t ticks_per_cache_line() {
-    return 0;
+    return  kCacheLine / sizeof(CompactTick);
 }
 
 int main() {

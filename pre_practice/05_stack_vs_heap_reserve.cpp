@@ -27,9 +27,12 @@
 // TODO 1: std::array<int64_t, 5> (스택 고정 배열, 힙 할당 0번)의
 // 모든 원소 합계를 리턴하세요. (std::vector와 똑같이 range-for 사용 가능!)
 // ----------------------------------------------------------------------------
-int64_t sum_fixed_window(const std::array<int64_t, 5>& window) {
-    (void)window;
-    return 0;
+std::int64_t sum_fixed_window(const std::array<std::int64_t, 5>& window) {
+    std::int64_t sum = 0;
+    for (std::int64_t n : window) {
+        sum += n;
+    }
+    return sum;
 }
 
 // ----------------------------------------------------------------------------
@@ -38,8 +41,10 @@ int64_t sum_fixed_window(const std::array<int64_t, 5>& window) {
 // ----------------------------------------------------------------------------
 std::vector<int> build_without_realloc(std::size_t n) {
     std::vector<int> v;
-    // TODO: 여기에 reserve + push_back 루프 작성
-    (void)n;
+    v.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        v.push_back(static_cast<int>i);
+    }
     return v;
 }
 
@@ -54,7 +59,12 @@ int count_reallocations(std::size_t n, bool use_reserve) {
     }
     int realloc_count = 0;
     // TODO: 0부터 n-1까지 push_back 하면서 capacity가 바뀔 때마다 realloc_count 증가
-    (void)n;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (v.size() == v.capacity()) {
+            ++realloc_count;
+        }
+        v.push_back(static_cast<int>i);
+    }
     return realloc_count;
 }
 

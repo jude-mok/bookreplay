@@ -20,6 +20,7 @@
  */
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <list>
@@ -28,18 +29,26 @@
 // ----------------------------------------------------------------------------
 // TODO 1: std::vector<int> 의 모든 원소 합계를 리턴하세요.
 // ----------------------------------------------------------------------------
-int64_t sum_vector(const std::vector<int>& v) {
-    (void)v;
-    return 0;
+std::int64_t sum_vector(const std::vector<int>& v) {
+    std::int64_t sum = 0;
+    for (int n : v) {
+        sum += n;
+    }
+
+    return sum;
 }
 
 // ----------------------------------------------------------------------------
 // TODO 2: std::list<int> 의 모든 원소 합계를 리턴하세요.
 // (문법은 vector와 똑같이 range-for 를 쓰면 됩니다!)
 // ----------------------------------------------------------------------------
-int64_t sum_list(const std::list<int>& lst) {
-    (void)lst;
-    return 0;
+std::int64_t sum_list(const std::list<int>& lst) {
+    std::int64_t sum = 0;
+    for (int n : lst) {
+        sum += n;
+    }
+
+    return sum;
 }
 
 // ----------------------------------------------------------------------------
@@ -51,8 +60,11 @@ int64_t sum_list(const std::list<int>& lst) {
 // 예시: {10, 20, 30, 40} 에서 idx=1(20) 삭제 -> {10, 40, 30}
 // ----------------------------------------------------------------------------
 void swap_and_pop(std::vector<int>& v, std::size_t idx) {
-    (void)v;
-    (void)idx;
+    if (idx >= v.size()) return;
+
+    if (idx < v.size()-1) v[idx] = v.back();
+    
+    v.pop_back();
 }
 
 int main() {
