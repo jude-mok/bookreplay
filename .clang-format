@@ -1,0 +1,5 @@
+BasedOnStyle: LLVM
+IndentWidth: 2
+PointerAlignment: Left
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortBlocksOnASingleLine: Always
