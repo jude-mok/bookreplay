@@ -1,4 +1,5 @@
 #include "../include/PrototypeEngine.hpp"
+#include <deque>
 #include <map>
 #include <optional>
 
@@ -32,7 +33,7 @@ const std::optional<int64_t> OrderBookV1::best_ask() {
 // return null -> order going to orderlist
 // return order -> trades right away
 OrderBookV1::Orders*
-OrderBookV1::best_match_orders(const bookreplay::PersonalOrder& current_order) {
+OrderBookV1::best_match_orders(bookreplay::PersonalOrder& current_order) {
   if (current_order.is_buy) {
     Orders* best_ask = best_ask_order(); // from sellers
     if (best_ask == nullptr || current_order.price < best_ask->price) {
@@ -51,35 +52,58 @@ OrderBookV1::best_match_orders(const bookreplay::PersonalOrder& current_order) {
 std::vector<bookreplay::Trade>
 OrderBookV1::add_order(bookreplay::PersonalOrder& current_order) {
   std::vector<bookreplay::Trade> trade_result;
-  OrderBookV1::Orders* matched_order = best_match_orders(
-      static_cast<const bookreplay::PersonalOrder&>(current_order));
+  OrderBookV1::Orders* matched_order = best_match_orders(current_order);
   // when there is matched order already placed in asks_ or bids_
-  while (current_order.qty != 0 && matched_order != nullptr) {
-    // When current order's quantity is bigger than
+  while (current_order.qty > 0 && matched_order != nullptr) {
+    // stat calculating the trade
     std::int32_t remaining_qty = matched_order->total_qty - current_order.qty;
+    std::int32_t traded_qty = 0;
 
-    matched_order->total_qty = remaining_qty;
-    // later need to make sys for returning trade_results to the opposite side
-    if (remaining_qty == 0) {
-      matched_order->order_list.clear();
-      if (current_order.is_buy) {
-        bids_.erase(bids_.begin());
-        continue;
-      }
-      asks_.erase(asks_.begin());
+    if (remaining_qty <= 0) {
+      traded_qty = matched_order->total_qty;
+      matched_order->total_qty = 0;
+      matched_order->order_queue.clear();
+    } else {
+      traded_qty = current_order.qty;
+      matched_order->total_qty = remaining_qty;
     }
 
-    bookreplay::Trade result = {current_order.price, remaining_qty};
+    current_order.qty -= traded_qty;
+    bookreplay::Trade result = {matched_order->price, traded_qty};
     trade_result.push_back(result);
+    // queue update needed -> later update to banck account tacking.
+    std::int32_t left = traded_qty;
+    while (left > 0 && !matched_order->order_queue.empty()) {
+      auto& front_order =
+          matched_order->order_queue.front(); // 참조(&)로 직접 수정!
+      if (left < front_order.qty) {
+        front_order.qty -= left;
+        left = 0;
+      } else {
+        left -= front_order.qty;
+        matched_order->order_queue.pop_front();
+      }
+    }
+    if (current_order.is_buy && remaining_qty <= 0) {
+      asks_.erase(asks_.begin());
+    } else if (!current_order.is_buy && remaining_qty <= 0) {
+      bids_.erase(bids_.begin());
+    }
 
-    matched_order = best_match_orders(
-        static_cast<const bookreplay::PersonalOrder&>(current_order));
+    if (current_order.qty <= 0) return trade_result;
+
+    matched_order = best_match_orders(current_order);
   }
-
-  // when there is no matched order to finish trade right away
-  Orders orders = {
-      current_order.price,
-      current_order.qty,
-  };
+  if (current_order.is_buy) {
+    auto& level = bids_[current_order.price];
+    level.price = current_order.price;
+    level.total_qty += current_order.qty;
+    level.order_queue.push_back(current_order);
+  } else {
+    auto& level = asks_[current_order.price];
+    level.price = current_order.price;
+    level.total_qty += current_order.qty;
+    level.order_queue.push_back(current_order);
+  }
   return trade_result;
 }
