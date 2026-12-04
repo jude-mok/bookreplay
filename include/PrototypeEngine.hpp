@@ -25,7 +25,8 @@ public:
   bool cancel_order(std::uint64_t order_id);
   const std::optional<int64_t> best_bid();
   const std::optional<std::int64_t> best_ask();
-  std::vector<bookreplay::Trade> add_order();
+  std::vector<bookreplay::Trade>
+  add_order(const bookreplay::PersonalOrder& order);
 
 private:
   struct Orders {
@@ -37,10 +38,10 @@ private:
   std::map<std::int64_t, Orders, std::greater<std::int64_t>> bids_; // buyers
   std::map<std::int64_t, Orders> asks_;                             // sellers
   std::vector<bookreplay::Trade> trade_book_;
-
+  // add_order's helper functions
   Orders* best_bid_order();
   Orders* best_ask_order();
-  OrderBookV1::Orders*
-  best_match_orders(bookreplay::PersonalOrder& current_order);
-  std::vector<bookreplay::Trade> add_order(bookreplay::PersonalOrder& order);
+  Orders* best_match_orders(bookreplay::PersonalOrder& current_order);
+  void empty_order_queue(Orders& order, std::int32_t left);
+  void add_to_bids_or_asks(const bookreplay::PersonalOrder& order);
 };

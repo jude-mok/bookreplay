@@ -3,6 +3,8 @@
 #include <map>
 #include <optional>
 
+namespace {}
+
 // returning struct order from buyers
 OrderBookV1::Orders* OrderBookV1::best_bid_order() {
   if (bids_.empty()) return nullptr;
@@ -49,12 +51,44 @@ OrderBookV1::best_match_orders(bookreplay::PersonalOrder& current_order) {
   return best_bid;
 }
 
+void OrderBookV1::empty_order_queue(OrderBookV1::Orders& order,
+                                    std::int32_t left) {
+  while (left > 0 && !order.order_queue.empty()) {
+    auto& front_order = order.order_queue.front();
+    if (left < front_order.qty) {
+      front_order.qty -= left;
+      left = 0;
+    } else {
+      left -= front_order.qty;
+      order.order_queue.pop_front();
+    }
+  }
+}
+
+void OrderBookV1::add_to_bids_or_asks(const bookreplay::PersonalOrder& order) {
+  if (order.is_buy) {
+    auto& level = bids_[order.price];
+    level.price = order.price;
+    level.total_qty += order.qty;
+    level.order_queue.push_back(order);
+  } else {
+    auto& level = asks_[order.price];
+    level.price = order.price;
+    level.total_qty += order.qty;
+    level.order_queue.push_back(order);
+  }
+}
+
 std::vector<bookreplay::Trade>
-OrderBookV1::add_order(bookreplay::PersonalOrder& current_order) {
+OrderBookV1::add_order(const bookreplay::PersonalOrder& order) {
+  // guard on the first line.
+  if (order.qty <= 0) return {};
   std::vector<bookreplay::Trade> trade_result;
+  bookreplay::PersonalOrder current_order = order;
   OrderBookV1::Orders* matched_order = best_match_orders(current_order);
   // when there is matched order already placed in asks_ or bids_
   while (current_order.qty > 0 && matched_order != nullptr) {
+
     // stat calculating the trade
     std::int32_t remaining_qty = matched_order->total_qty - current_order.qty;
     std::int32_t traded_qty = 0;
@@ -71,39 +105,28 @@ OrderBookV1::add_order(bookreplay::PersonalOrder& current_order) {
     current_order.qty -= traded_qty;
     bookreplay::Trade result = {matched_order->price, traded_qty};
     trade_result.push_back(result);
-    // queue update needed -> later update to banck account tacking.
-    std::int32_t left = traded_qty;
-    while (left > 0 && !matched_order->order_queue.empty()) {
-      auto& front_order =
-          matched_order->order_queue.front(); // 참조(&)로 직접 수정!
-      if (left < front_order.qty) {
-        front_order.qty -= left;
-        left = 0;
-      } else {
-        left -= front_order.qty;
-        matched_order->order_queue.pop_front();
-      }
-    }
+
+    // later update to banck account tacking.
+    empty_order_queue(*matched_order, traded_qty);
+
     if (current_order.is_buy && remaining_qty <= 0) {
       asks_.erase(asks_.begin());
     } else if (!current_order.is_buy && remaining_qty <= 0) {
       bids_.erase(bids_.begin());
     }
 
-    if (current_order.qty <= 0) return trade_result;
-
     matched_order = best_match_orders(current_order);
   }
-  if (current_order.is_buy) {
-    auto& level = bids_[current_order.price];
-    level.price = current_order.price;
-    level.total_qty += current_order.qty;
-    level.order_queue.push_back(current_order);
-  } else {
-    auto& level = asks_[current_order.price];
-    level.price = current_order.price;
-    level.total_qty += current_order.qty;
-    level.order_queue.push_back(current_order);
-  }
+
+  // when there is no current order to cut right away add to the order books
+  if (current_order.qty <= 0) return trade_result;
+  add_to_bids_or_asks(current_order);
   return trade_result;
 }
+
+std::vector<bookreplay::Trade>
+add_order(const bookreplay::PersonalOrder& order) {
+  return add_order(order);
+}
+// cancel oder'
+//  ->
