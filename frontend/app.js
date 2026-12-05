@@ -9,7 +9,7 @@ if (!sessionId || !/^[a-zA-Z0-9_-]{1,48}$/.test(sessionId)) {
   localStorage.setItem(SESSION_KEY, sessionId);
 }
 
-let currentLang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ko";
+let currentLang = localStorage.getItem(LANG_KEY) === "ko" ? "ko" : "en";
 let currentSideIsBuy = true;
 let replayMixedMode = false;
 let serverMode = "prod";
