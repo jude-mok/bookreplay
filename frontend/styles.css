@@ -731,6 +731,69 @@ body {
 .add-fill { background: linear-gradient(90deg, #10b981, #34d399); }
 .cancel-fill { background: linear-gradient(90deg, #f04452, #fb7185); }
 
+/* Latency Distribution Chart */
+.dist-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dist-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.dist-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.add-dot { background: #34d399; }
+.cancel-dot { background: #f87171; }
+
+.dist-svg {
+  width: 100%;
+  height: 104px;
+  display: block;
+}
+
+.dist-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
 .callout-box {
   font-size: 12.5px;
   font-weight: 500;

@@ -3,6 +3,7 @@
 #include "PrototypeEngine.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstddef>
@@ -240,6 +241,17 @@ inline const std::vector<MockEvent>& select_mock_pool(
     return pools.mixed_25pct_100k;
   }
   return pools.mixed_40pct_50k;
+}
+
+inline constexpr std::size_t kLatencyHistBuckets = 10;
+
+inline std::size_t latency_bucket_index(std::int64_t ns) {
+  static constexpr std::array<std::int64_t, kLatencyHistBuckets - 1> kBounds = {
+      50, 100, 250, 500, 1'000, 5'000, 20'000, 50'000, 150'000};
+  for (std::size_t i = 0; i < kBounds.size(); ++i) {
+    if (ns <= kBounds[i]) return i;
+  }
+  return kLatencyHistBuckets - 1;
 }
 
 class SlidingWindowLimiter {

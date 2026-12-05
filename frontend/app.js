@@ -84,6 +84,7 @@ const I18N = {
       `실측 결과: cancel_order(${cnt}건) p99(${cxlP99})가 add_order p99(${addP99})보다 ${ratio}배 느립니다. (v1 O(N) 선형 탐색 병목)`,
     calloutMatch: (cnt, wallMs, ops) =>
       `순수 매칭 성능: ${cnt}건을 ${wallMs} ms 만에 처리했습니다. (${ops} ops/sec)`,
+    lblDistTitle: "실측 지연 분포 (% 밀도 · 로그 축)",
     titleTape: "실시간 체결",
     subTape: "Trade Tape",
     tradesBadge: (n) => `${fmtNum(n)}건`,
@@ -182,6 +183,7 @@ const I18N = {
       `Measured bottleneck: cancel_order (${cnt} events) p99 (${cxlP99}) is ${ratio}x slower than add_order p99 (${addP99}) due to v1's O(N) scan.`,
     calloutMatch: (cnt, wallMs, ops) =>
       `Pure matching throughput: processed ${cnt} events in ${wallMs} ms (${ops} ops/sec).`,
+    lblDistTitle: "Latency Distribution (% Density · Log Scale)",
     titleTape: "Trade Tape",
     subTape: "Live Fills",
     tradesBadge: (n) => `${fmtNum(n)} trades`,
@@ -295,6 +297,9 @@ const el = {
   telCancelNums: document.getElementById("tel-cancel-nums"),
   barAddP99: document.getElementById("bar-add-p99"),
   barCancelP99: document.getElementById("bar-cancel-p99"),
+  lblDistTitle: document.getElementById("lbl-dist-title"),
+  legendCancelItem: document.getElementById("legend-cancel-item"),
+  latencyDistSvg: document.getElementById("latency-dist-svg"),
   bottleneckCallout: document.getElementById("bottleneck-callout"),
   titleTape: document.getElementById("title-tape"),
   subTape: document.getElementById("sub-tape"),
@@ -411,6 +416,7 @@ function applyStaticTranslations() {
   el.lblKpiEvents.textContent = L.kpiEvents;
   el.lblKpiTrades.textContent = L.kpiTrades;
   el.lblKpiWall.textContent = L.kpiWall;
+  el.lblDistTitle.textContent = L.lblDistTitle;
 
   el.titleTape.textContent = L.titleTape;
   el.subTape.textContent = currentLang === "ko" ? L.subTape : "";
@@ -516,6 +522,97 @@ function syncReplayPolicyUI() {
       );
     }
   }
+}
+
+function buildSmoothDensityPath(pts, baselineY) {
+  if (pts.length === 0) return { line: "", area: "" };
+  let line = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const dx = (p1.x - p0.x) * 0.5;
+    line += ` C ${(p0.x + dx).toFixed(1)} ${p0.y.toFixed(1)}, ${(p1.x - dx).toFixed(1)} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${baselineY} L ${pts[0].x.toFixed(1)} ${baselineY} Z`;
+  return { line, area };
+}
+
+function renderLatencyDistribution(addStats, cancelStats) {
+  const addHist = Array.isArray(addStats?.hist) ? addStats.hist : [];
+  const cancelHist = Array.isArray(cancelStats?.hist) ? cancelStats.hist : [];
+  const hasCancel = (cancelStats?.count || 0) > 0 && cancelHist.length === 10;
+  el.legendCancelItem.classList.toggle("hidden", !hasCancel);
+
+  if (addHist.length !== 10) {
+    el.latencyDistSvg.innerHTML = "";
+    return;
+  }
+
+  const addSum = Math.max(1, addHist.reduce((a, b) => a + b, 0));
+  const cancelSum = Math.max(1, cancelHist.reduce((a, b) => a + b, 0));
+  const addPct = addHist.map((v) => v / addSum);
+  const cancelPct = hasCancel ? cancelHist.map((v) => v / cancelSum) : [];
+  const maxPct = Math.max(0.05, ...addPct, ...cancelPct);
+
+  const leftX = 12;
+  const rightX = 348;
+  const topY = 12;
+  const baseY = 98;
+  const spanY = baseY - topY;
+  const stepX = (rightX - leftX) / 9;
+
+  const toPts = (arr) =>
+    arr.map((p, i) => ({
+      x: leftX + i * stepX,
+      y: baseY - (p / maxPct) * spanY,
+      p,
+    }));
+
+  const addPts = toPts(addPct);
+  const addPath = buildSmoothDensityPath(addPts, baseY);
+  const cancelPts = hasCancel ? toPts(cancelPct) : [];
+  const cancelPath = hasCancel ? buildSmoothDensityPath(cancelPts, baseY) : null;
+
+  const gridLines = [0.25, 0.5, 0.75]
+    .map((f) => {
+      const gy = (baseY - f * spanY).toFixed(1);
+      return `<line x1="${leftX}" y1="${gy}" x2="${rightX}" y2="${gy}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3" />`;
+    })
+    .join("");
+
+  const dots = (pts, color) =>
+    pts
+      .filter((pt) => pt.p > 0.015)
+      .map(
+        (pt) =>
+          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.4" fill="${color}" />`
+      )
+      .join("");
+
+  el.latencyDistSvg.innerHTML = `
+    <defs>
+      <linearGradient id="dist-add-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#10b981" stop-opacity="0.38" />
+        <stop offset="100%" stop-color="#10b981" stop-opacity="0.02" />
+      </linearGradient>
+      <linearGradient id="dist-cxl-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f04452" stop-opacity="0.38" />
+        <stop offset="100%" stop-color="#f04452" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    ${gridLines}
+    <line x1="${leftX}" y1="${baseY}" x2="${rightX}" y2="${baseY}" stroke="rgba(255,255,255,0.14)" />
+    <path d="${addPath.area}" fill="url(#dist-add-grad)" />
+    <path d="${addPath.line}" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+    ${dots(addPts, "#34d399")}
+    ${
+      cancelPath
+        ? `<path d="${cancelPath.area}" fill="url(#dist-cxl-grad)" />
+           <path d="${cancelPath.line}" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" />
+           ${dots(cancelPts, "#f87171")}`
+        : ""
+    }
+  `;
 }
 
 function renderSnapshot(snap) {
@@ -684,6 +781,7 @@ function renderSnapshot(snap) {
         fmtNum(Math.round(r.throughput_ops))
       );
     }
+    renderLatencyDistribution(r.add, r.cancel);
   } else {
     el.telThroughput.textContent = "-- ops/sec";
     el.telEmpty.classList.remove("hidden");

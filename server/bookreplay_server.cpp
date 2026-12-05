@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -46,6 +47,7 @@ struct LatencyStats {
   std::int64_t p95_ns = 0;
   std::int64_t p99_ns = 0;
   std::int64_t max_ns = 0;
+  std::array<std::size_t, bookreplay::kLatencyHistBuckets> hist{};
 };
 
 struct ReplaySummary {
@@ -180,6 +182,9 @@ std::int64_t percentile_sorted(const std::vector<std::int64_t>& sorted,
 LatencyStats compute_stats(std::vector<std::int64_t> samples) {
   LatencyStats st;
   if (samples.empty()) return st;
+  for (const auto ns : samples) {
+    ++st.hist[bookreplay::latency_bucket_index(ns)];
+  }
   std::sort(samples.begin(), samples.end());
   const std::int64_t sum =
       std::accumulate(samples.begin(), samples.end(), std::int64_t{0});
@@ -353,7 +358,13 @@ std::string serialize_stats(const LatencyStats& st) {
   os << std::fixed << std::setprecision(1);
   os << "{\"count\":" << st.count << ",\"mean_ns\":" << st.mean_ns
      << ",\"p50_ns\":" << st.p50_ns << ",\"p95_ns\":" << st.p95_ns
-     << ",\"p99_ns\":" << st.p99_ns << ",\"max_ns\":" << st.max_ns << "}";
+     << ",\"p99_ns\":" << st.p99_ns << ",\"max_ns\":" << st.max_ns
+     << ",\"hist\":[";
+  for (std::size_t i = 0; i < st.hist.size(); ++i) {
+    if (i > 0) os << ",";
+    os << st.hist[i];
+  }
+  os << "]}";
   return os.str();
 }
 

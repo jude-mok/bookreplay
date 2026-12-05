@@ -154,6 +154,19 @@ void test_mock_pools_and_limiter(TestStats& stats) {
         "SlidingWindowLimiter allows request after window expires");
 }
 
+void test_latency_histogram_buckets(TestStats& stats) {
+  check(stats, bookreplay::kLatencyHistBuckets == 10,
+        "Latency histogram uses 10 log-scale buckets");
+  check(stats, bookreplay::latency_bucket_index(0) == 0, "0 ns -> bucket 0");
+  check(stats, bookreplay::latency_bucket_index(50) == 0, "50 ns -> bucket 0");
+  check(stats, bookreplay::latency_bucket_index(51) == 1, "51 ns -> bucket 1");
+  check(stats, bookreplay::latency_bucket_index(250) == 2, "250 ns -> bucket 2");
+  check(stats, bookreplay::latency_bucket_index(1000) == 4, "1 us -> bucket 4");
+  check(stats, bookreplay::latency_bucket_index(25000) == 7, "25 us -> bucket 7");
+  check(stats, bookreplay::latency_bucket_index(150001) == 9,
+        ">150 us -> bucket 9");
+}
+
 } // namespace
 
 int main() {
@@ -162,6 +175,7 @@ int main() {
   test_replay_policy_limits(stats);
   test_order_and_session_validation(stats);
   test_mock_pools_and_limiter(stats);
+  test_latency_histogram_buckets(stats);
   std::cout << "\n=== Summary: " << stats.passed << " passed, " << stats.failed
             << " failed ===\n";
   return stats.failed == 0 ? 0 : 1;
