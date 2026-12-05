@@ -38,6 +38,7 @@ private:
   std::map<std::int64_t, Orders, std::greater<std::int64_t>> bids_; // buyers
   std::map<std::int64_t, Orders> asks_;                             // sellers
   std::vector<bookreplay::Trade> trade_book_;
+  std::vector<bookreplay::PersonalOrder> order_history;
   // add_order's helper functions
   Orders* best_bid_order();
   Orders* best_ask_order();

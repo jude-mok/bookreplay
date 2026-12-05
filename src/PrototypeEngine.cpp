@@ -1,4 +1,5 @@
 #include "../include/PrototypeEngine.hpp"
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <optional>
@@ -121,12 +122,49 @@ OrderBookV1::add_order(const bookreplay::PersonalOrder& order) {
   // when there is no current order to cut right away add to the order books
   if (current_order.qty <= 0) return trade_result;
   add_to_bids_or_asks(current_order);
+  order_history.push_back(current_order);
   return trade_result;
 }
 
-std::vector<bookreplay::Trade>
-add_order(const bookreplay::PersonalOrder& order) {
-  return add_order(order);
-}
 // cancel oder'
-//  ->
+//  -> order_id to order -> order cancel
+bool OrderBookV1::cancel_order(std::uint64_t order_id) {
+  std::optional<bookreplay::PersonalOrder> current_order;
+  // order foinding from the history
+  for (const auto& order : order_history) {
+    if (order.order_id == order_id) {
+      current_order = order;
+      break;
+    }
+    current_order = std::nullopt;
+  }
+  if (current_order == std::nullopt) return false;
+  // logic of finding whether its bids_ or asks_
+  Orders* level = nullptr;
+  if (current_order->is_buy) {
+    auto it = bids_.find(current_order->price);
+    if (it == bids_.end()) return false;
+    level = &it->second;
+  } else {
+    auto it = asks_.find(current_order->price);
+    if (it == asks_.end()) return false;
+    level = &it->second;
+  }
+
+  // traversing the bids or asks from the upper condition logic
+  auto& order_queue = level->order_queue;
+  std::int32_t counter = 0;
+  for (auto& target_order : order_queue) {
+    if (target_order.order_id == order_id) {
+      level->total_qty -= target_order.qty;
+      order_queue.erase(order_queue.begin() + counter);
+      if (level->total_qty == 0) {
+        if (current_order->is_buy) bids_.erase(level->price);
+        else asks_.erase(level->price);
+      }
+      return true;
+    }
+    ++counter;
+  }
+  return false;
+}
