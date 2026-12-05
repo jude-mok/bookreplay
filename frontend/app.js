@@ -23,6 +23,10 @@ let serverLimits = {
 };
 let latestSnapshot = null;
 let toastTimer = null;
+let writeBusy = false;
+let replayInFlight = false;
+let replayCooldownUntil = 0;
+let replayCooldownTimer = null;
 
 const I18N = {
   ko: {
@@ -79,11 +83,18 @@ const I18N = {
     kpiEvents: "실행 건수",
     kpiTrades: "체결 건수",
     kpiWall: "소요 시간",
+    addZero: "0건 (취소 전용)",
     cancelZero: "0건 (순수 매칭 모드)",
     calloutMixed: (cnt, cxlP99, addP99, ratio) =>
       `실측 결과: cancel_order(${cnt}건) p99(${cxlP99})가 add_order p99(${addP99})보다 ${ratio}배 느립니다. (v1 O(N) 선형 탐색 병목)`,
     calloutMatch: (cnt, wallMs, ops) =>
       `순수 매칭 성능: ${cnt}건을 ${wallMs} ms 만에 처리했습니다. (${ops} ops/sec)`,
+    calloutManualMatch: (cnt, wallMs, ops) =>
+      `실시간 수동 주문 ${cnt}건 누적 · 엔진 처리 시간 ${wallMs} ms (${ops} ops/sec)`,
+    calloutManualCancelOnly: (cnt, p99) =>
+      `실시간 수동 취소 ${cnt}건 누적 · cancel_order p99 ${p99}`,
+    replayRunningBtn: "⏳ 실행 중...",
+    replayCooldownBtn: (sec) => `⏳ 쿨다운 (${sec}초)`,
     lblDistTitle: "실측 지연 분포 (% 밀도 · 로그 축)",
     titleTape: "실시간 체결",
     subTape: "Trade Tape",
@@ -178,11 +189,18 @@ const I18N = {
     kpiEvents: "EVENTS",
     kpiTrades: "TRADES",
     kpiWall: "WALL TIME",
+    addZero: "0 orders (Cancel-only)",
     cancelZero: "0 cancels (Match-only)",
     calloutMixed: (cnt, cxlP99, addP99, ratio) =>
       `Measured bottleneck: cancel_order (${cnt} events) p99 (${cxlP99}) is ${ratio}x slower than add_order p99 (${addP99}) due to v1's O(N) scan.`,
     calloutMatch: (cnt, wallMs, ops) =>
       `Pure matching throughput: processed ${cnt} events in ${wallMs} ms (${ops} ops/sec).`,
+    calloutManualMatch: (cnt, wallMs, ops) =>
+      `Live manual session: ${cnt} orders processed in ${wallMs} ms (${ops} ops/sec).`,
+    calloutManualCancelOnly: (cnt, p99) =>
+      `Live manual cancellations: ${cnt} cancels tracked (p99 ${p99}).`,
+    replayRunningBtn: "⏳ Running...",
+    replayCooldownBtn: (sec) => `⏳ Cooldown (${sec}s)`,
     lblDistTitle: "Latency Distribution (% Density · Log Scale)",
     titleTape: "Trade Tape",
     subTape: "Live Fills",
@@ -397,7 +415,7 @@ function applyStaticTranslations() {
   el.replayModeMixed.textContent = L.modeMixed;
   el.lblReplayEvents.textContent = L.lblReplayEvents;
   el.lblReplayCancel.textContent = L.lblReplayCancel;
-  el.btnRunReplay.textContent = L.btnRunReplay;
+  syncReplayButtonState();
 
   el.titleActiveOrders.textContent = L.titleActiveOrders;
   el.subActiveOrders.textContent = currentLang === "ko" ? L.subActiveOrders : "";
@@ -540,17 +558,18 @@ function buildSmoothDensityPath(pts, baselineY) {
 function renderLatencyDistribution(addStats, cancelStats) {
   const addHist = Array.isArray(addStats?.hist) ? addStats.hist : [];
   const cancelHist = Array.isArray(cancelStats?.hist) ? cancelStats.hist : [];
+  const hasAdd = (addStats?.count || 0) > 0 && addHist.length === 10;
   const hasCancel = (cancelStats?.count || 0) > 0 && cancelHist.length === 10;
   el.legendCancelItem.classList.toggle("hidden", !hasCancel);
 
-  if (addHist.length !== 10) {
+  if (!hasAdd && !hasCancel) {
     el.latencyDistSvg.innerHTML = "";
     return;
   }
 
   const addSum = Math.max(1, addHist.reduce((a, b) => a + b, 0));
   const cancelSum = Math.max(1, cancelHist.reduce((a, b) => a + b, 0));
-  const addPct = addHist.map((v) => v / addSum);
+  const addPct = hasAdd ? addHist.map((v) => v / addSum) : [];
   const cancelPct = hasCancel ? cancelHist.map((v) => v / cancelSum) : [];
   const maxPct = Math.max(0.05, ...addPct, ...cancelPct);
 
@@ -568,8 +587,8 @@ function renderLatencyDistribution(addStats, cancelStats) {
       p,
     }));
 
-  const addPts = toPts(addPct);
-  const addPath = buildSmoothDensityPath(addPts, baseY);
+  const addPts = hasAdd ? toPts(addPct) : [];
+  const addPath = hasAdd ? buildSmoothDensityPath(addPts, baseY) : null;
   const cancelPts = hasCancel ? toPts(cancelPct) : [];
   const cancelPath = hasCancel ? buildSmoothDensityPath(cancelPts, baseY) : null;
 
@@ -602,9 +621,13 @@ function renderLatencyDistribution(addStats, cancelStats) {
     </defs>
     ${gridLines}
     <line x1="${leftX}" y1="${baseY}" x2="${rightX}" y2="${baseY}" stroke="rgba(255,255,255,0.14)" />
-    <path d="${addPath.area}" fill="url(#dist-add-grad)" />
-    <path d="${addPath.line}" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
-    ${dots(addPts, "#34d399")}
+    ${
+      addPath
+        ? `<path d="${addPath.area}" fill="url(#dist-add-grad)" />
+           <path d="${addPath.line}" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+           ${dots(addPts, "#34d399")}`
+        : ""
+    }
     ${
       cancelPath
         ? `<path d="${cancelPath.area}" fill="url(#dist-cxl-grad)" />
@@ -714,19 +737,22 @@ function renderSnapshot(snap) {
     : `<div class="empty-state">${L.emptyActiveOrders}</div>`;
 
   document.querySelectorAll(".cancel-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
+    btn.disabled = writeBusy;
+    btn.addEventListener("click", () => {
       const oid = parseInt(btn.dataset.cancelId, 10);
-      try {
-        const res = await api("/api/cancel", "POST", { order_id: oid });
-        renderSnapshot(res.snapshot);
-        showToast(
-          res.cancelled
-            ? t().toastCancelOk(oid, fmtNs(res.elapsed_ns))
-            : t().toastCancelMiss(oid)
-        );
-      } catch (err) {
-        showToast(t().toastCancelFail(err.message));
-      }
+      runWriteAction(async () => {
+        try {
+          const res = await api("/api/cancel", "POST", { order_id: oid });
+          renderSnapshot(res.snapshot);
+          showToast(
+            res.cancelled
+              ? t().toastCancelOk(oid, fmtNs(res.elapsed_ns))
+              : t().toastCancelMiss(oid)
+          );
+        } catch (err) {
+          showToast(t().toastCancelFail(err.message));
+        }
+      });
     });
   });
 
@@ -755,11 +781,16 @@ function renderSnapshot(snap) {
     el.telThroughput.textContent = `${fmtNum(Math.round(r.throughput_ops))} ops/sec`;
     el.telEvents.textContent = fmtNum(r.total_events);
     el.telTrades.textContent = fmtNum(r.total_trades);
-    el.telWall.textContent = `${r.wall_ms.toFixed(1)} ms`;
+    el.telWall.textContent = r.wall_ms < 1 ? `${r.wall_ms.toFixed(3)} ms` : `${r.wall_ms.toFixed(1)} ms`;
 
-    el.telAddNums.textContent = `p50 ${fmtNs(r.add.p50_ns)} · p95 ${fmtNs(r.add.p95_ns)} · p99 ${fmtNs(r.add.p99_ns)}`;
+    const hasAdd = (r.add?.count || 0) > 0;
+    const hasCancel = (r.cancel?.count || 0) > 0;
 
-    if (r.cancel.count > 0) {
+    el.telAddNums.textContent = hasAdd
+      ? `p50 ${fmtNs(r.add.p50_ns)} · p95 ${fmtNs(r.add.p95_ns)} · p99 ${fmtNs(r.add.p99_ns)}`
+      : L.addZero;
+
+    if (hasAdd && hasCancel) {
       el.telCancelNums.textContent = `p50 ${fmtNs(r.cancel.p50_ns)} · p95 ${fmtNs(r.cancel.p95_ns)} · p99 ${fmtNs(r.cancel.p99_ns)}`;
       const maxP99 = Math.max(1, r.add.p99_ns, r.cancel.p99_ns);
       el.barAddP99.style.width = Math.max(3, Math.round((r.add.p99_ns / maxP99) * 100)) + "%";
@@ -771,15 +802,30 @@ function renderSnapshot(snap) {
         fmtNs(r.add.p99_ns),
         ratio
       );
+    } else if (hasCancel) {
+      el.telCancelNums.textContent = `p50 ${fmtNs(r.cancel.p50_ns)} · p95 ${fmtNs(r.cancel.p95_ns)} · p99 ${fmtNs(r.cancel.p99_ns)}`;
+      el.barAddP99.style.width = "0%";
+      el.barCancelP99.style.width = "18%";
+      el.bottleneckCallout.textContent = L.calloutManualCancelOnly(
+        fmtNum(r.cancel.count),
+        fmtNs(r.cancel.p99_ns)
+      );
     } else {
       el.telCancelNums.textContent = L.cancelZero;
       el.barAddP99.style.width = "18%";
       el.barCancelP99.style.width = "0%";
-      el.bottleneckCallout.textContent = L.calloutMatch(
-        fmtNum(r.total_events),
-        r.wall_ms.toFixed(1),
-        fmtNum(Math.round(r.throughput_ops))
-      );
+      const wallStr = r.wall_ms < 1 ? r.wall_ms.toFixed(3) : r.wall_ms.toFixed(1);
+      el.bottleneckCallout.textContent = r.is_manual
+        ? L.calloutManualMatch(
+            fmtNum(r.total_events),
+            wallStr,
+            fmtNum(Math.round(r.throughput_ops))
+          )
+        : L.calloutMatch(
+            fmtNum(r.total_events),
+            wallStr,
+            fmtNum(Math.round(r.throughput_ops))
+          );
     }
     renderLatencyDistribution(r.add, r.cancel);
   } else {
@@ -830,35 +876,94 @@ document.querySelectorAll(".cancel-preset-pill").forEach((pill) => {
   });
 });
 
-el.orderForm.addEventListener("submit", async (e) => {
+function setWriteControlsDisabled(disabled) {
+  el.btnSubmit.disabled = disabled;
+  el.btnSeed.disabled = disabled;
+  el.btnClear.disabled = disabled;
+  document.querySelectorAll(".cancel-btn").forEach((b) => {
+    b.disabled = disabled;
+  });
+}
+
+async function runWriteAction(fn) {
+  if (writeBusy) return;
+  writeBusy = true;
+  setWriteControlsDisabled(true);
+  try {
+    await fn();
+  } finally {
+    setTimeout(() => {
+      writeBusy = false;
+      setWriteControlsDisabled(false);
+    }, 300);
+  }
+}
+
+function syncReplayButtonState() {
+  const L = t();
+  if (replayInFlight) {
+    el.btnRunReplay.disabled = true;
+    el.btnRunReplay.textContent = L.replayRunningBtn;
+    return;
+  }
+  const remMs = replayCooldownUntil - Date.now();
+  if (remMs > 0) {
+    el.btnRunReplay.disabled = true;
+    el.btnRunReplay.textContent = L.replayCooldownBtn((remMs / 1000).toFixed(1));
+  } else {
+    el.btnRunReplay.disabled = false;
+    el.btnRunReplay.textContent = L.btnRunReplay;
+  }
+}
+
+function startReplayCooldown(ms = 1600) {
+  replayCooldownUntil = Date.now() + ms;
+  if (replayCooldownTimer) clearInterval(replayCooldownTimer);
+  syncReplayButtonState();
+  replayCooldownTimer = setInterval(() => {
+    if (Date.now() >= replayCooldownUntil) {
+      clearInterval(replayCooldownTimer);
+      replayCooldownTimer = null;
+      replayCooldownUntil = 0;
+    }
+    syncReplayButtonState();
+  }, 100);
+}
+
+el.orderForm.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (writeBusy) return;
   const price = parseInt(el.inputPrice.value, 10);
   const qty = parseInt(el.inputQty.value, 10);
   if (!price || !qty || price <= 0 || qty <= 0) return;
 
-  try {
-    const res = await api("/api/order", "POST", {
-      is_buy: currentSideIsBuy,
-      price,
-      qty,
-    });
-    renderSnapshot(res.snapshot);
-    showToast(
-      res.trades_count > 0
-        ? t().toastOrderFilled(res.order_id, res.trades_count, fmtNs(res.elapsed_ns))
-        : t().toastOrderResting(res.order_id, fmtNs(res.elapsed_ns))
-    );
-  } catch (err) {
-    showToast(t().toastOrderFail(err.message));
-  }
+  runWriteAction(async () => {
+    try {
+      const res = await api("/api/order", "POST", {
+        is_buy: currentSideIsBuy,
+        price,
+        qty,
+      });
+      renderSnapshot(res.snapshot);
+      showToast(
+        res.trades_count > 0
+          ? t().toastOrderFilled(res.order_id, res.trades_count, fmtNs(res.elapsed_ns))
+          : t().toastOrderResting(res.order_id, fmtNs(res.elapsed_ns))
+      );
+    } catch (err) {
+      showToast(t().toastOrderFail(err.message));
+    }
+  });
 });
 
 el.btnRunReplay.addEventListener("click", async () => {
+  if (replayInFlight || Date.now() < replayCooldownUntil) return;
   const events = parseInt(el.inputReplayEvents.value, 10) || 50000;
   const cancelPct = replayMixedMode
     ? Math.max(1, parseInt(el.inputReplayCancel.value, 10) || 5)
     : 0;
-  el.btnRunReplay.disabled = true;
+  replayInFlight = true;
+  syncReplayButtonState();
   showToast(t().toastReplayRunning(fmtNum(events)));
   try {
     const snap = await api("/api/replay", "POST", {
@@ -879,28 +984,33 @@ el.btnRunReplay.addEventListener("click", async () => {
         : t().toastReplayFail(err.message)
     );
   } finally {
-    el.btnRunReplay.disabled = false;
+    replayInFlight = false;
+    startReplayCooldown(serverMode === "prod" ? 1600 : 300);
   }
 });
 
-el.btnSeed.addEventListener("click", async () => {
-  try {
-    const snap = await api("/api/reset", "POST", { seed_book: true });
-    renderSnapshot(snap);
-    showToast(t().toastSeedDone);
-  } catch (err) {
-    showToast(t().toastSeedFail(err.message));
-  }
+el.btnSeed.addEventListener("click", () => {
+  runWriteAction(async () => {
+    try {
+      const snap = await api("/api/reset", "POST", { seed_book: true });
+      renderSnapshot(snap);
+      showToast(t().toastSeedDone);
+    } catch (err) {
+      showToast(t().toastSeedFail(err.message));
+    }
+  });
 });
 
-el.btnClear.addEventListener("click", async () => {
-  try {
-    const snap = await api("/api/reset", "POST", { seed_book: false });
-    renderSnapshot(snap);
-    showToast(t().toastClearDone);
-  } catch (err) {
-    showToast(t().toastClearFail(err.message));
-  }
+el.btnClear.addEventListener("click", () => {
+  runWriteAction(async () => {
+    try {
+      const snap = await api("/api/reset", "POST", { seed_book: false });
+      renderSnapshot(snap);
+      showToast(t().toastClearDone);
+    } catch (err) {
+      showToast(t().toastClearFail(err.message));
+    }
+  });
 });
 
 el.btnLimits.addEventListener("click", openLimitsModal);

@@ -221,6 +221,14 @@ body {
   color: var(--text);
 }
 
+.ghost-btn:disabled,
+.primary-cta:disabled,
+.cancel-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .limits-btn {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.35);

@@ -52,6 +52,7 @@ struct LatencyStats {
 
 struct ReplaySummary {
   bool has_data = false;
+  bool is_manual = false;
   bool clamped = false;
   std::size_t total_events = 0;
   int cancel_pct = 0;
@@ -88,12 +89,26 @@ struct SessionState {
   std::size_t total_orders_submitted = 0;
   std::size_t total_trades_executed = 0;
   std::size_t manual_orders_since_reset = 0;
+  std::vector<std::int64_t> manual_add_samples;
+  std::vector<std::int64_t> manual_cancel_samples;
+  std::size_t manual_trades_count = 0;
+  std::size_t manual_cancel_ok = 0;
+  std::size_t manual_cancel_miss = 0;
   ReplaySummary last_replay;
   std::chrono::steady_clock::time_point last_access =
       std::chrono::steady_clock::now();
   std::chrono::steady_clock::time_point last_replay_at{};
   bookreplay::SlidingWindowLimiter write_limiter{60, std::chrono::seconds(10)};
 };
+
+void reset_manual_telemetry(SessionState& s) {
+  s.manual_orders_since_reset = 0;
+  s.manual_add_samples.clear();
+  s.manual_cancel_samples.clear();
+  s.manual_trades_count = 0;
+  s.manual_cancel_ok = 0;
+  s.manual_cancel_miss = 0;
+}
 
 void seed_initial_book(SessionState& s) {
   s.book = OrderBookV1{};
@@ -102,7 +117,7 @@ void seed_initial_book(SessionState& s) {
   s.next_trade_seq = 1;
   s.total_orders_submitted = 0;
   s.total_trades_executed = 0;
-  s.manual_orders_since_reset = 0;
+  reset_manual_telemetry(s);
   s.last_add_ns = 0;
   s.last_cancel_ns = 0;
 
@@ -195,6 +210,39 @@ LatencyStats compute_stats(std::vector<std::int64_t> samples) {
   st.p99_ns = percentile_sorted(samples, 0.99);
   st.max_ns = samples.back();
   return st;
+}
+
+void refresh_manual_telemetry(SessionState& s) {
+  const std::size_t total_events =
+      s.manual_add_samples.size() + s.manual_cancel_samples.size();
+  if (total_events == 0) {
+    s.last_replay = ReplaySummary{};
+    return;
+  }
+  const std::int64_t total_ns =
+      std::accumulate(s.manual_add_samples.begin(), s.manual_add_samples.end(),
+                      std::int64_t{0}) +
+      std::accumulate(s.manual_cancel_samples.begin(),
+                      s.manual_cancel_samples.end(), std::int64_t{0});
+
+  ReplaySummary summary;
+  summary.has_data = true;
+  summary.is_manual = true;
+  summary.total_events = total_events;
+  summary.cancel_pct = static_cast<int>(
+      (s.manual_cancel_samples.size() * 100) / total_events);
+  summary.total_trades = s.manual_trades_count;
+  summary.cancel_ok = s.manual_cancel_ok;
+  summary.cancel_miss = s.manual_cancel_miss;
+  summary.wall_ms = static_cast<double>(total_ns) / 1'000'000.0;
+  summary.throughput_ops =
+      total_ns > 0
+          ? (static_cast<double>(total_events) * 1'000'000'000.0) /
+                static_cast<double>(total_ns)
+          : 0.0;
+  summary.add_stats = compute_stats(s.manual_add_samples);
+  summary.cancel_stats = compute_stats(s.manual_cancel_samples);
+  s.last_replay = std::move(summary);
 }
 
 std::optional<std::int64_t> json_get_int(std::string_view body,
@@ -372,6 +420,7 @@ std::string serialize_replay_summary(const ReplaySummary& r) {
   std::ostringstream os;
   os << std::fixed << std::setprecision(1);
   os << "{\"total_events\":" << r.total_events
+     << ",\"is_manual\":" << (r.is_manual ? "true" : "false")
      << ",\"cancel_pct\":" << r.cancel_pct
      << ",\"clamped\":" << (r.clamped ? "true" : "false")
      << ",\"total_trades\":" << r.total_trades
@@ -792,6 +841,11 @@ int main() {
           ++s.total_orders_submitted;
           ++s.manual_orders_since_reset;
           s.total_trades_executed += trades.size();
+          if (s.manual_add_samples.size() < kMaxManualOrdersPerReset) {
+            s.manual_add_samples.push_back(elapsed_ns);
+          }
+          s.manual_trades_count += trades.size();
+          refresh_manual_telemetry(s);
           for (const auto& tr : trades) {
             s.recent_trades.push_front(
                 {s.next_trade_seq++, tr.trade_price, tr.trade_qty, *is_buy});
@@ -829,6 +883,12 @@ int main() {
               std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0)
                   .count();
           s.last_cancel_ns = elapsed_ns;
+          if (s.manual_cancel_samples.size() < kMaxManualOrdersPerReset) {
+            s.manual_cancel_samples.push_back(elapsed_ns);
+          }
+          if (ok) ++s.manual_cancel_ok;
+          else ++s.manual_cancel_miss;
+          refresh_manual_telemetry(s);
 
           std::ostringstream os;
           os << "{\"cancelled\":" << (ok ? "true" : "false")
@@ -863,7 +923,7 @@ int main() {
         s.last_replay_at = now;
         if (replay_cooldown_by_ip.size() > 256) replay_cooldown_by_ip.clear();
         replay_cooldown_by_ip[client_ip] = now;
-        s.manual_orders_since_reset = 0;
+        reset_manual_telemetry(s);
         s.last_replay = execute_mock_replay(
             s.book, mock_pools, policy, mode, &s.recent_trades,
             s.next_trade_seq, s.total_orders_submitted,
@@ -892,7 +952,7 @@ int main() {
           s.next_trade_seq = 1;
           s.total_orders_submitted = 0;
           s.total_trades_executed = 0;
-          s.manual_orders_since_reset = 0;
+          reset_manual_telemetry(s);
           s.last_add_ns = 0;
           s.last_cancel_ns = 0;
         }
