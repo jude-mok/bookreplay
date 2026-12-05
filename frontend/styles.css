@@ -1,22 +1,24 @@
 :root {
-  --bg: #f2f4f6;
-  --surface: #ffffff;
-  --surface-2: #f4f6f8;
-  --border: #e5e8eb;
-  --text: #191f28;
-  --text-sub: #4e5968;
-  --muted: #8b95a1;
-  --bid: #059669;
-  --bid-cta: #00b06b;
-  --bid-bg: rgba(5, 150, 105, 0.11);
-  --ask: #f04452;
+  color-scheme: dark;
+  --bg: #101013;
+  --surface: #17171c;
+  --surface-2: #212128;
+  --surface-3: #2c2c36;
+  --border: #2a2a34;
+  --text: #f4f5f7;
+  --text-sub: #b0b8c1;
+  --muted: #7c8490;
+  --bid: #34d399;
+  --bid-cta: #10b981;
+  --bid-bg: rgba(16, 185, 129, 0.16);
+  --ask: #f87171;
   --ask-cta: #f04452;
-  --ask-bg: rgba(240, 68, 82, 0.11);
+  --ask-bg: rgba(240, 68, 82, 0.16);
   --accent: #3182f6;
-  --accent-hover: #1b64da;
-  --accent-bg: rgba(49, 130, 246, 0.11);
+  --accent-hover: #256ce0;
+  --accent-bg: rgba(49, 130, 246, 0.16);
   --radius: 18px;
-  --shadow: 0 2px 14px rgba(15, 23, 42, 0.04);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
 }
 
 * {
@@ -34,7 +36,7 @@ body {
   min-height: 100vh;
 }
 
-/* Toss-style crisp sans-serif tabular numerals instead of boxy terminal monospace */
+/* Toss-style crisp sans-serif tabular numerals */
 .mono {
   font-family: "Pretendard", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -46,7 +48,7 @@ body {
 .right { text-align: right; }
 .bid-text { color: var(--bid); }
 .ask-text { color: var(--ask); }
-.accent-text { color: var(--accent); }
+.accent-text { color: #60a5fa; }
 .hidden { display: none !important; }
 
 .app-shell {
@@ -105,8 +107,8 @@ body {
 .ticker-chip {
   font-size: 11px;
   font-weight: 700;
-  background: #e8f3ff;
-  color: #1b64da;
+  background: var(--accent-bg);
+  color: #60a5fa;
   padding: 3px 9px;
   border-radius: 999px;
 }
@@ -165,7 +167,7 @@ body {
 .lang-btn {
   border: none;
   background: transparent;
-  color: var(--text-sub);
+  color: var(--muted);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -176,9 +178,8 @@ body {
 }
 
 .lang-btn.active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  background: var(--surface-3);
+  color: #60a5fa;
 }
 
 .status-badge {
@@ -187,9 +188,9 @@ body {
   gap: 6px;
   font-size: 11px;
   font-weight: 700;
-  color: #047857;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.3);
   padding: 6px 11px;
   border-radius: 999px;
 }
@@ -198,13 +199,14 @@ body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--bid-cta);
+  background: var(--bid);
+  box-shadow: 0 0 8px var(--bid);
 }
 
 .ghost-btn {
   background: var(--surface-2);
   color: var(--text-sub);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 7px 12px;
   font-family: inherit;
@@ -215,19 +217,19 @@ body {
 }
 
 .ghost-btn:hover {
-  background: #e5e8eb;
+  background: var(--surface-3);
   color: var(--text);
 }
 
 .limits-btn {
-  background: #fff8eb;
-  border: 1px solid #fde68a;
-  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fcd34d;
 }
 
 .limits-btn:hover {
-  background: #fef3c7;
-  color: #92400e;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
 }
 
 /* Budget Notice Banner */
@@ -237,19 +239,19 @@ body {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
   border-radius: 14px;
   padding: 9px 16px;
   font-size: 12.5px;
   font-weight: 500;
-  color: #92400e;
+  color: #fde68a;
 }
 
 .banner-link-btn {
-  border: 1px solid #f59e0b;
-  background: #ffffff;
-  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fef08a;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -260,7 +262,7 @@ body {
 }
 
 .banner-link-btn:hover {
-  background: #fef3c7;
+  background: rgba(245, 158, 11, 0.28);
 }
 
 /* Main 3-Column Bloomberg Terminal Grid */
@@ -335,12 +337,12 @@ body {
 }
 
 .throughput-pill {
-  color: #1b64da;
-  background: #e8f3ff;
+  color: #60a5fa;
+  background: var(--accent-bg);
   font-weight: 700;
 }
 
-/* Toss-Style Order Ticket */
+/* Toss-Style Dark Order Ticket */
 .side-toggle,
 .mode-toggle {
   display: grid;
@@ -371,21 +373,18 @@ body {
 }
 
 .side-btn.active-buy {
-  background: var(--surface);
+  background: var(--surface-3);
   color: var(--bid);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .side-btn.active-sell {
-  background: var(--surface);
+  background: var(--surface-3);
   color: var(--ask);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .mode-btn.active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  background: var(--surface-3);
+  color: #60a5fa;
 }
 
 .order-form {
@@ -412,7 +411,7 @@ body {
 .num-input {
   width: 100%;
   background: var(--surface-2);
-  border: 1.5px solid transparent;
+  border: 1.5px solid var(--border);
   border-radius: 12px;
   padding: 11px 13px;
   color: var(--text);
@@ -423,7 +422,7 @@ body {
 }
 
 .num-input:focus {
-  background: var(--surface);
+  background: #1b1b22;
   border-color: var(--accent);
 }
 
@@ -434,7 +433,7 @@ body {
 
 .mini-pill {
   background: var(--surface-2);
-  border: none;
+  border: 1px solid var(--border);
   color: var(--text-sub);
   font-family: inherit;
   font-size: 11.5px;
@@ -442,12 +441,13 @@ body {
   padding: 4px 8px;
   border-radius: 7px;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 
 .mini-pill:hover {
-  background: #e8f3ff;
-  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: rgba(49, 130, 246, 0.45);
+  color: #60a5fa;
 }
 
 .notional-row {
@@ -456,7 +456,7 @@ body {
   align-items: center;
   font-size: 12.5px;
   padding: 10px 12px;
-  background: #f9fafb;
+  background: var(--surface-2);
   border-radius: 11px;
 }
 
@@ -475,9 +475,9 @@ body {
 
 .primary-cta:active { transform: scale(0.985); }
 .buy-cta { background: var(--bid-cta); }
-.buy-cta:hover { filter: brightness(0.95); }
+.buy-cta:hover { filter: brightness(1.08); }
 .sell-cta { background: var(--ask-cta); }
-.sell-cta:hover { filter: brightness(0.95); }
+.sell-cta:hover { filter: brightness(1.08); }
 .replay-cta { background: var(--accent); }
 .replay-cta:hover { background: var(--accent-hover); }
 .replay-cta:disabled { opacity: 0.55; cursor: wait; }
@@ -508,7 +508,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #f9fafb;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 8px 11px;
@@ -532,7 +532,7 @@ body {
 .side-tag.sell { background: var(--ask-bg); color: var(--ask); }
 
 .cancel-btn {
-  background: var(--surface);
+  background: var(--surface-3);
   color: var(--text-sub);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -546,11 +546,11 @@ body {
 
 .cancel-btn:hover {
   color: var(--ask);
-  border-color: #fecdd3;
-  background: #fff1f2;
+  border-color: rgba(240, 68, 82, 0.45);
+  background: var(--ask-bg);
 }
 
-/* Order Book Ladder (Bloomberg layout + Toss soft aesthetic) */
+/* Order Book Ladder (Bloomberg layout + Toss dark aesthetic) */
 .ladder-cols,
 .tape-cols {
   display: grid;
@@ -589,7 +589,7 @@ body {
 }
 
 .ladder-row:hover {
-  background: #f9fafb;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .depth-bar {
@@ -658,8 +658,8 @@ body {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--text-sub);
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
+  background: var(--surface-2);
+  border: 1px dashed #343442;
   border-radius: 12px;
   padding: 14px;
 }
@@ -728,16 +728,16 @@ body {
   transition: width 0.35s ease;
 }
 
-.add-fill { background: linear-gradient(90deg, #059669, #34d399); }
+.add-fill { background: linear-gradient(90deg, #10b981, #34d399); }
 .cancel-fill { background: linear-gradient(90deg, #f04452, #fb7185); }
 
 .callout-box {
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.55;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.11);
+  border: 1px solid rgba(245, 158, 11, 0.32);
   border-radius: 12px;
   padding: 10px 12px;
 }
@@ -758,7 +758,7 @@ body {
   padding: 6px 11px;
   border-radius: 9px;
   font-size: 12.5px;
-  background: #f9fafb;
+  background: var(--surface-2);
 }
 
 /* Toss-style Floating Pill Toast */
@@ -767,22 +767,23 @@ body {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(25, 31, 40, 0.94);
+  background: rgba(38, 39, 48, 0.96);
   color: #ffffff;
+  border: 1px solid #3a3a48;
   border-radius: 999px;
   padding: 11px 20px;
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   z-index: 120;
   white-space: nowrap;
 }
 
-/* Limits Pop-up Modal (Toss clean light dialog) */
+/* Limits Pop-up Modal (Toss dark dialog) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(0, 0, 0, 0.68);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -793,12 +794,13 @@ body {
   width: 100%;
   max-width: 520px;
   background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 22px;
   padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 15px;
-  box-shadow: 0 24px 54px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.55);
 }
 
 .modal-head {
@@ -812,8 +814,8 @@ body {
   display: inline-block;
   font-size: 10.5px;
   font-weight: 700;
-  color: #1b64da;
-  background: #e8f3ff;
+  color: #60a5fa;
+  background: var(--accent-bg);
   padding: 3px 9px;
   border-radius: 999px;
   margin-bottom: 8px;
@@ -838,14 +840,14 @@ body {
 }
 
 .modal-close:hover {
-  background: #e5e8eb;
+  background: var(--surface-3);
   color: var(--text);
 }
 
 .modal-alert {
-  background: #fff1f2;
-  border: 1px solid #fecdd3;
-  color: #be123c;
+  background: rgba(240, 68, 82, 0.13);
+  border: 1px solid rgba(240, 68, 82, 0.35);
+  color: #fecdd3;
   border-radius: 13px;
   padding: 12px 14px;
   font-size: 12.5px;
@@ -860,7 +862,7 @@ body {
 }
 
 .modal-list li {
-  background: #f9fafb;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 13px;
