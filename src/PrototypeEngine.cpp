@@ -168,3 +168,59 @@ bool OrderBookV1::cancel_order(std::uint64_t order_id) {
   }
   return false;
 }
+
+std::vector<bookreplay::PriceLevelSnapshot>
+OrderBookV1::top_bids(std::size_t depth) const {
+  std::vector<bookreplay::PriceLevelSnapshot> levels;
+  levels.reserve(depth);
+  for (const auto& [price, level] : bids_) {
+    if (levels.size() >= depth) break;
+    levels.push_back(
+        {price, level.total_qty, level.order_queue.size()});
+  }
+  return levels;
+}
+
+std::vector<bookreplay::PriceLevelSnapshot>
+OrderBookV1::top_asks(std::size_t depth) const {
+  std::vector<bookreplay::PriceLevelSnapshot> levels;
+  levels.reserve(depth);
+  for (const auto& [price, level] : asks_) {
+    if (levels.size() >= depth) break;
+    levels.push_back(
+        {price, level.total_qty, level.order_queue.size()});
+  }
+  return levels;
+}
+
+std::vector<bookreplay::PersonalOrder>
+OrderBookV1::active_orders(std::size_t max_count) const {
+  std::vector<bookreplay::PersonalOrder> result;
+  result.reserve(max_count);
+  for (const auto& [price, level] : bids_) {
+    (void)price;
+    for (const auto& o : level.order_queue) {
+      if (result.size() >= max_count) return result;
+      result.push_back(o);
+    }
+  }
+  for (const auto& [price, level] : asks_) {
+    (void)price;
+    for (const auto& o : level.order_queue) {
+      if (result.size() >= max_count) return result;
+      result.push_back(o);
+    }
+  }
+  return result;
+}
+
+std::size_t OrderBookV1::bid_level_count() const { return bids_.size(); }
+
+std::size_t OrderBookV1::ask_level_count() const { return asks_.size(); }
+
+void OrderBookV1::reset() {
+  bids_.clear();
+  asks_.clear();
+  trade_book_.clear();
+  order_history.clear();
+}

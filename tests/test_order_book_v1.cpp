@@ -116,6 +116,44 @@ void test_fifo_and_cancel(TestStats& stats) {
   check(stats, !book.cancel_order(2), "Double cancel returns false");
 }
 
+void test_snapshot_and_reset(TestStats& stats) {
+  OrderBookV1 book;
+  book.add_order({10000, 1, 10, true});
+  book.add_order({10000, 2, 15, true});
+  book.add_order({9900, 3, 20, true});
+  book.add_order({9800, 4, 30, true});
+
+  book.add_order({10100, 5, 12, false});
+  book.add_order({10200, 6, 18, false});
+
+  const auto bids = book.top_bids(2);
+  check(stats,
+        bids.size() == 2 && bids[0].price == 10000 && bids[0].total_qty == 25 &&
+            bids[0].order_count == 2 && bids[1].price == 9900 &&
+            bids[1].total_qty == 20 && bids[1].order_count == 1,
+        "top_bids returns descending depth with aggregated qty and count");
+
+  const auto asks = book.top_asks(1);
+  check(stats,
+        asks.size() == 1 && asks[0].price == 10100 && asks[0].total_qty == 12 &&
+            asks[0].order_count == 1,
+        "top_asks returns ascending depth up to requested limit");
+
+  check(stats, book.bid_level_count() == 3 && book.ask_level_count() == 2,
+        "Level counts match distinct bid and ask prices");
+
+  const auto orders = book.active_orders(3);
+  check(stats, orders.size() == 3 && orders[0].order_id == 1,
+        "active_orders respects max_count and preserves order");
+
+  book.reset();
+  check(stats,
+        !book.best_bid().has_value() && !book.best_ask().has_value() &&
+            book.bid_level_count() == 0 && book.ask_level_count() == 0 &&
+            book.active_orders(10).empty(),
+        "reset clears all book levels and active orders");
+}
+
 } // namespace
 
 int main() {
@@ -127,6 +165,7 @@ int main() {
   test_maker_price_and_partial_fill(stats);
   test_multi_level_sweep(stats);
   test_fifo_and_cancel(stats);
+  test_snapshot_and_reset(stats);
 
   std::cout << "\n=== Summary: " << stats.passed << " passed, " << stats.failed
             << " failed ===\n";

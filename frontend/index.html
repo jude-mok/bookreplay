@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookReplay // BKRX C++20 Order Book Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bloomberg-style Ticker Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark">BR</div>
+        <div>
+          <div class="brand-title">
+            BOOKREPLAY <span class="ticker-chip">BKRX</span>
+          </div>
+          <div id="brand-sub" class="brand-sub"></div>
+        </div>
+      </div>
+
+      <div class="market-strip">
+        <div class="metric-pill">
+          <span class="metric-label">BEST BID</span>
+          <span id="top-best-bid" class="metric-val mono bid-text">--</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">BEST ASK</span>
+          <span id="top-best-ask" class="metric-val mono ask-text">--</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">SPREAD</span>
+          <span id="top-spread" class="metric-val mono">--</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-label">LAST ADD</span>
+          <span id="top-last-add" class="metric-val mono accent-text">--</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="lang-ko" class="lang-btn active" type="button">한국어</button>
+          <button id="lang-en" class="lang-btn" type="button">EN</button>
+        </div>
+        <button id="btn-limits" class="ghost-btn limits-btn" type="button"></button>
+        <span id="engine-mode-badge" class="status-badge"><span class="pulse-dot"></span>C++20 -O2 · V1</span>
+        <button id="btn-seed" class="ghost-btn"></button>
+        <button id="btn-clear" class="ghost-btn"></button>
+      </div>
+    </header>
+
+    <!-- Persistent $10/mo Budget & Policy Notice Strip -->
+    <div id="budget-banner" class="budget-banner">
+      <span id="budget-banner-text"></span>
+      <button id="btn-open-limits-link" class="banner-link-btn" type="button"></button>
+    </div>
+
+    <!-- Main 3-Column Terminal Grid -->
+    <main class="terminal-grid">
+      <!-- LEFT: Order Ticket + 500K Mock Replay + Active Orders -->
+      <section class="panel left-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2><span id="title-order-entry"></span> <span id="sub-order-entry" class="en-sub"></span></h2>
+            <span id="hint-click-price" class="hint-tag"></span>
+          </div>
+
+          <div class="side-toggle" role="tablist">
+            <button id="tab-buy" class="side-btn active-buy" type="button"></button>
+            <button id="tab-sell" class="side-btn" type="button"></button>
+          </div>
+
+          <form id="order-form" class="order-form">
+            <div class="field-group">
+              <div class="field-label-row">
+                <label id="lbl-price" for="input-price"></label>
+                <span id="price-dollar-preview" class="mono muted">$100.00</span>
+              </div>
+              <input id="input-price" class="num-input mono" type="number" min="1" max="100000000" step="1" value="10002" required />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label id="lbl-qty" for="input-qty"></label>
+                <div class="quick-pills">
+                  <button type="button" class="mini-pill" data-qty="10">10</button>
+                  <button type="button" class="mini-pill" data-qty="50">50</button>
+                  <button type="button" class="mini-pill" data-qty="100">100</button>
+                </div>
+              </div>
+              <input id="input-qty" class="num-input mono" type="number" min="1" max="1000000" step="1" value="25" required />
+            </div>
+
+            <div class="notional-row">
+              <span id="lbl-notional" class="muted"></span>
+              <span id="notional-preview" class="mono bold">$2,500.50</span>
+            </div>
+
+            <button id="btn-submit-order" type="submit" class="primary-cta buy-cta"></button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2><span id="title-replay"></span> <span id="sub-replay" class="en-sub"></span></h2>
+            <span class="hint-tag mono">MAX 500,000</span>
+          </div>
+          <p id="replay-policy-desc" class="card-desc"></p>
+
+          <div class="mode-toggle" role="tablist">
+            <button id="replay-mode-match" class="mode-btn active" type="button"></button>
+            <button id="replay-mode-mixed" class="mode-btn" type="button"></button>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label id="lbl-replay-events" for="input-replay-events"></label>
+              <div class="quick-pills">
+                <button type="button" class="mini-pill replay-preset-pill" data-events="10000">10K</button>
+                <button type="button" class="mini-pill replay-preset-pill" data-events="50000">50K</button>
+                <button type="button" class="mini-pill replay-preset-pill" data-events="100000">100K</button>
+                <button type="button" class="mini-pill replay-preset-pill" data-events="500000">500K</button>
+              </div>
+            </div>
+            <input id="input-replay-events" class="num-input mono" type="number" min="100" max="500000" step="100" value="50000" required />
+          </div>
+
+          <div id="cancel-pct-group" class="field-group hidden">
+            <div class="field-label-row">
+              <label id="lbl-replay-cancel" for="input-replay-cancel"></label>
+              <span id="cancel-cap-hint" class="mono muted"></span>
+            </div>
+            <div class="cancel-row">
+              <input id="input-replay-cancel" class="num-input mono" type="number" min="0" max="50" step="1" value="25" />
+              <div class="quick-pills">
+                <button type="button" class="mini-pill cancel-preset-pill" data-cancel="5">5%</button>
+                <button type="button" class="mini-pill cancel-preset-pill" data-cancel="25">25%</button>
+                <button type="button" class="mini-pill cancel-preset-pill" data-cancel="40">40%</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-run-replay" type="button" class="primary-cta replay-cta"></button>
+        </div>
+
+        <div class="card grow-card">
+          <div class="card-header">
+            <h2><span id="title-active-orders"></span> <span id="sub-active-orders" class="en-sub"></span></h2>
+            <span id="active-count-badge" class="count-pill mono">0</span>
+          </div>
+          <div id="active-orders-list" class="orders-list"></div>
+        </div>
+      </section>
+
+      <!-- CENTER: Bloomberg Order Book Ladder -->
+      <section class="panel center-panel">
+        <div class="card full-card">
+          <div class="card-header">
+            <h2><span id="title-ladder"></span> <span id="sub-ladder" class="en-sub"></span></h2>
+            <span id="levels-summary" class="mono muted">--</span>
+          </div>
+
+          <div class="ladder-cols mono">
+            <span id="col-price"></span>
+            <span id="col-qty" class="right"></span>
+            <span id="col-orders" class="right"></span>
+          </div>
+
+          <div id="asks-container" class="ladder-half asks-half"></div>
+
+          <div class="spread-divider">
+            <span class="spread-label">MID SPREAD</span>
+            <span id="ladder-spread-val" class="mono bold">--</span>
+            <span id="ladder-spread-ticks" class="mono muted">--</span>
+          </div>
+
+          <div id="bids-container" class="ladder-half bids-half"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Engine Performance + Live Trade Tape -->
+      <section class="panel right-panel">
+        <div class="card">
+          <div class="card-header">
+            <h2><span id="title-telemetry"></span> <span id="sub-telemetry" class="en-sub"></span></h2>
+            <span id="telemetry-throughput" class="throughput-pill mono">-- ops/sec</span>
+          </div>
+
+          <!-- Always-visible Server Startup Baseline -->
+          <div id="baseline-strip" class="baseline-strip">
+            <div class="baseline-box">
+              <span id="lbl-base-match" class="kpi-label"></span>
+              <span id="base-match-ops" class="baseline-val mono bid-text">-- ops/sec</span>
+              <span id="base-match-lat" class="baseline-sub mono muted">p50 -- · p99 --</span>
+            </div>
+            <div class="baseline-box">
+              <span id="lbl-base-mixed" class="kpi-label"></span>
+              <span id="base-mixed-ops" class="baseline-val mono accent-text">-- ops/sec</span>
+              <span id="base-mixed-lat" class="baseline-sub mono muted">add -- · cxl p99 --</span>
+            </div>
+          </div>
+
+          <div id="telemetry-empty" class="empty-state"></div>
+
+          <div id="telemetry-body" class="telemetry-body hidden">
+            <div class="kpi-row">
+              <div class="kpi-box">
+                <span id="lbl-kpi-events" class="kpi-label"></span>
+                <span id="tel-events" class="kpi-val mono">--</span>
+              </div>
+              <div class="kpi-box">
+                <span id="lbl-kpi-trades" class="kpi-label"></span>
+                <span id="tel-trades" class="kpi-val mono">--</span>
+              </div>
+              <div class="kpi-box">
+                <span id="lbl-kpi-wall" class="kpi-label"></span>
+                <span id="tel-wall" class="kpi-val mono">--</span>
+              </div>
+            </div>
+
+            <div class="latency-bars">
+              <div class="lat-block">
+                <div class="lat-head">
+                  <span class="mono bold bid-text">add_order</span>
+                  <span id="tel-add-nums" class="mono muted">--</span>
+                </div>
+                <div class="bar-track">
+                  <div id="bar-add-p99" class="bar-fill add-fill" style="width: 4%"></div>
+                </div>
+              </div>
+
+              <div class="lat-block">
+                <div class="lat-head">
+                  <span class="mono bold ask-text">cancel_order (v1 O(N))</span>
+                  <span id="tel-cancel-nums" class="mono muted">--</span>
+                </div>
+                <div class="bar-track">
+                  <div id="bar-cancel-p99" class="bar-fill cancel-fill" style="width: 90%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="bottleneck-callout" class="callout-box"></div>
+          </div>
+        </div>
+
+        <div class="card grow-card">
+          <div class="card-header">
+            <h2><span id="title-tape"></span> <span id="sub-tape" class="en-sub"></span></h2>
+            <span id="total-trades-badge" class="count-pill mono">0 trades</span>
+          </div>
+          <div class="tape-cols mono">
+            <span>#SEQ</span>
+            <span id="col-tape-side"></span>
+            <span id="col-tape-price" class="right"></span>
+            <span id="col-tape-qty" class="right"></span>
+          </div>
+          <div id="trade-tape" class="trade-tape"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Limits & $10 Monthly Cap Pop-up Modal -->
+    <div id="limits-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <span id="modal-badge" class="modal-badge mono">PROD GUARDRAILS</span>
+            <h2 id="modal-title"></h2>
+          </div>
+          <button id="btn-close-modal" class="modal-close" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div id="modal-budget-alert" class="modal-alert"></div>
+        <ul id="modal-rules-list" class="modal-list"></ul>
+
+        <div class="modal-foot">
+          <button id="btn-confirm-modal" class="primary-cta replay-cta" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

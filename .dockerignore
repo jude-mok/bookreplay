@@ -1,0 +1,11 @@
+.git
+.gitignore
+build
+docs
+pre_practice
+tests
+benchmarks
+data
+*.md
+*.dSYM
+.DS_Store

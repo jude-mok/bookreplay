@@ -23,3 +23,6 @@
 *.swp
 *.swo
 *~
+
+# Local planning docs (not committed to Git)
+/docs/

@@ -18,6 +18,11 @@ struct PersonalOrder {
   std::int32_t qty;       // 4 byte
   bool is_buy;            // 1 byte
 };
+struct PriceLevelSnapshot {
+  std::int64_t price;
+  std::int32_t total_qty;
+  std::size_t order_count;
+};
 } // namespace bookreplay
 
 class OrderBookV1 {
@@ -27,6 +32,17 @@ public:
   const std::optional<std::int64_t> best_ask();
   std::vector<bookreplay::Trade>
   add_order(const bookreplay::PersonalOrder& order);
+
+  // Read-only UI / telemetry inspection helpers (non-invasive to core engine)
+  std::vector<bookreplay::PriceLevelSnapshot>
+  top_bids(std::size_t depth = 12) const;
+  std::vector<bookreplay::PriceLevelSnapshot>
+  top_asks(std::size_t depth = 12) const;
+  std::vector<bookreplay::PersonalOrder>
+  active_orders(std::size_t max_count = 30) const;
+  std::size_t bid_level_count() const;
+  std::size_t ask_level_count() const;
+  void reset();
 
 private:
   struct Orders {
